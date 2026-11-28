@@ -45,8 +45,28 @@ Views.relatorios = {
           <h3>Histórico de Alocações</h3></div>
           
           <button class="btn btn-ghost btn-sm" onclick="Views.relatorios.allocationHistoryForm()"><i data-lucide="download"></i>Gerar relatório</button></div>
+        <div class="card"><div style="display:flex;gap:11px;align-items:center;margin-bottom:16px">
+          <span style="width:38px;height:38px;border-radius:var(--radius-md);background:var(--green-soft);color:var(--green);display:flex;align-items:center;justify-content:center"><i data-lucide="file-spreadsheet"></i></span>
+          <h3>Banco completo (Excel)</h3></div>
+          
+          <button class="btn btn-ghost btn-sm" onclick="Views.relatorios.fullExcel()"><i data-lucide="download"></i>Exportar Excel</button></div>
       </div>`;
     U.icons();
+  },
+  // v4.5.24 - "Exportar banco (Excel)" saiu da tela de Backup (removida) e
+  // veio para Relatorios. Mesmo conteudo e mesmo nome de arquivo de antes.
+  fullExcel(){
+    if(typeof XLSX==='undefined') return UI.toast('Biblioteca de planilhas indisponível. Recarregue a página.','error',6000);
+    const wb = XLSX.utils.book_new();
+    ['projects','budgets','purchases'].forEach(s => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(Exports.rows(s))), s));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(State.planning)), 'planning');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(State.measurements)), 'measurements');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(State.rdos)), 'rdos');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(RDO.crewMembers())), 'crew');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(RDO.crewRoles())), 'crew_roles');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(State.clients.map(({logo,...c})=>c))), 'clients');
+    XLSX.writeFile(wb, `banco-completo-${U.isoDate(new Date())}.xlsx`);
+    UI.toast('Banco exportado em Excel', 'success');
   },
   negativeDeviationForm(){
     const projects = State.projects.filter(p=>p.status!=='Cancelado');

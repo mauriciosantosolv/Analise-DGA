@@ -353,15 +353,19 @@ const Cloud = (() => {
     if(!configured()) return true;
     return fullAccess();
   }
+  // v4.5.24 - Administrador e Leitor enxergam no RDO todas as obras da
+  // empresa, inclusive as criadas depois (sem depender da lista marcada).
+  // A lista rdo_projects continua valendo para Editor e Apontador.
+  function rdoAllProjects(){ return fullAccess() || role()==='viewer'; }
   function rdoProjects(){
-    if(fullAccess()) return State.projects.map(p=>({id:String(p.id),label:U.projLabel(p)}));
+    if(rdoAllProjects()) return State.projects.map(p=>({id:String(p.id),label:U.projLabel(p)}));
     const list=(membership()||{}).permissions?.rdo_projects;
     return Array.isArray(list)
       ? list.filter(x=>x && x.id!=null).map(x=>({id:String(x.id),label:String(x.label||'Projeto')}))
       : [];
   }
   function canUseRdoProject(projectId){
-    return fullAccess() || rdoProjects().some(x=>x.id===String(projectId));
+    return rdoAllProjects() || rdoProjects().some(x=>x.id===String(projectId));
   }
   // v4.2.4 — perfil "Apontador de RDO": usuário que só preenche diário de obra.
   // É reconhecido pelo FORMATO das permissões (view=crew+rdos, edit=rdos, sem
@@ -1422,7 +1426,7 @@ const Cloud = (() => {
     organization, organizations, membership, role, switchOrganization,
     refreshOrganizationContext,
     canViewStore, canEditStore, canEditAny, canManageUsers, assertCanEdit, isOwner,
-    rdoProjects, canUseRdoProject, isRdoOnly, rdoDocumentHeader,
+    rdoProjects, rdoAllProjects, canUseRdoProject, isRdoOnly, rdoDocumentHeader,
     mirror, flushQueue, readAll, upsertRaw, pendingCount:()=>queue().length,
     clearCurrentQueue,
     boundUserId:boundScopeId, isAccountSwitch, bindCurrentUser,

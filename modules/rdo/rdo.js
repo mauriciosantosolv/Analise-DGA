@@ -144,7 +144,9 @@ const RDO = {
       ));
   },
   allowedProjects(){
-    if(typeof Cloud==='undefined' || !Cloud.active() || this.fullAccess())
+    // v4.5.24 - Leitor tambem ve todas as obras (Cloud.rdoAllProjects).
+    if(typeof Cloud==='undefined' || !Cloud.active() || this.fullAccess()
+      || (typeof Cloud.rdoAllProjects==='function' && Cloud.rdoAllProjects()))
       return State.projects.map(p=>({id:String(p.id),label:U.projLabel(p),type:p.type||'Obra'}));
     return Cloud.rdoProjects().map(p=>({id:String(p.id),label:p.label,type:''}));
   },
@@ -2380,6 +2382,17 @@ Views.rdos={
 Views.colaboradores={
   title:'Colaboradores',
   query:'',
+  // v4.5.24 - inativos ficam separados: a lista abre so com os ativos e o
+  // botao "Inativos" mostra os desligados. Quem tem "Inativo a partir de" no
+  // futuro continua entre os ativos ate a data chegar (mesma regra do RH).
+  showInactive:false,
+  isInactive(employee){
+    if(typeof CrewHR!=='undefined'&&typeof CrewHR.inCompany==='function') return !CrewHR.inCompany(employee);
+    const today=typeof U.isoDate==='function'?U.isoDate(new Date()):new Date().toISOString().slice(0,10);
+    const since=String(employee&&employee.inactiveSince||'').slice(0,10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(since)) return today>=since;
+    return !!employee&&employee.active===false;
+  },
   // v4.2.18 - a etiqueta mostra as ferias em curso sem acrescentar elemento ao
   // cartao (.crew-card e um grid de colunas fixas: um filho a mais quebraria o
   // alinhamento).
@@ -2431,17 +2444,26 @@ Views.colaboradores={
     const canViewCost=typeof Cloud==='undefined'||!Cloud.active()||Cloud.canViewStore('labor_rates');
     const normalized=U.norm(this.query);
     const all=RDO.crewMembers().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt-BR'));
-    const employees=all.filter(employee=>!normalized||(U.norm(`${employee.registration||''} ${employee.name||''} ${employee.internalRole||''} ${employee.cpf||''}`).includes(normalized)||(normalized.replace(/\D/g,'').length>=3&&String(employee.cpf||'').replace(/\D/g,'').includes(normalized.replace(/\D/g,'')))));
+    const inactiveCount=all.filter(employee=>this.isInactive(employee)).length;
+    if(!inactiveCount) this.showInactive=false;
+    const scope=all.filter(employee=>this.isInactive(employee)===this.showInactive);
+    const employees=scope.filter(employee=>!normalized||(U.norm(`${employee.registration||''} ${employee.name||''} ${employee.internalRole||''} ${employee.cpf||''}`).includes(normalized)||(normalized.replace(/\D/g,'').length>=3&&String(employee.cpf||'').replace(/\D/g,'').includes(normalized.replace(/\D/g,'')))));
     $c().innerHTML=`<div class="toolbar"><div><h2>Equipe</h2></div><div class="spacer"></div>
       ${canEdit?'<div class="toolbar-actions"><button class="btn btn-ghost" onclick="Views.colaboradores.rolesForm()"><i data-lucide="briefcase"></i>Funções</button><button class="btn btn-primary" onclick="Views.colaboradores.form()"><i data-lucide="user-plus"></i>Novo colaborador</button></div>':''}</div>
-      <div class="crew-filter-panel"><div class="rdo-search"><i data-lucide="search"></i><input id="crew-search" type="search" value="${U.esc(this.query)}" placeholder="Buscar por matrícula, nome, CPF ou cargo" aria-label="Buscar colaboradores">${this.query?'<button id="crew-search-clear" type="button" aria-label="Limpar pesquisa"><i data-lucide="x"></i></button>':''}</div><span>${employees.length} de ${all.length} colaboradores</span></div>
-      ${this.hrBanner(all)}
+      <div class="crew-filter-panel"><div class="rdo-search"><i data-lucide="search"></i><input id="crew-search" type="search" value="${U.esc(this.query)}" placeholder="Buscar por matrícula, nome, CPF ou cargo" aria-label="Buscar colaboradores">${this.query?'<button id="crew-search-clear" type="button" aria-label="Limpar pesquisa"><i data-lucide="x"></i></button>':''}</div>
+        <div class="crew-filter-side"><div class="rdo-filter-chips" role="group" aria-label="Situação dos colaboradores"><button type="button" class="${this.showInactive?'':'active'}" data-crew-scope="ativos" aria-pressed="${!this.showInactive}">Ativos<span>${all.length-inactiveCount}</span></button><button type="button" class="${this.showInactive?'active':''}" data-crew-scope="inativos" aria-pressed="${this.showInactive}"><i data-lucide="user-x"></i>Inativos<span>${inactiveCount}</span></button></div><span>${employees.length} de ${scope.length} ${this.showInactive?'inativos':'ativos'}</span></div></div>
+      ${this.showInactive?'':this.hrBanner(all)}
       <div class="crew-directory">${employees.map(employee=>`<div class="crew-card ${employee.active===false?'inactive':''} ${canEdit?'clickable':''}"${canEdit?` data-crew-open="${U.esc(employee.id)}" role="button" tabindex="0" title="Abrir cadastro"`:''}>
         ${this.avatar(employee)}
         <span><b>${U.esc(employee.name||'Colaborador')}</b><small>${employee.registration?`Matrícula ${U.esc(employee.registration)} · `:''}${U.esc(employee.internalRole||'Sem função')}${canViewCost?` · Custo ${U.money(RDO.baseCostFor(employee.id).costRegular)}/h`:''}</small>${typeof CrewHR!=='undefined'?CrewHR.cardFlag(employee):''}</span>
         ${this.statusTag(employee)}
         ${canEdit?`<button class="btn btn-ghost btn-sm" type="button" aria-label="Editar colaborador" onclick="event.stopPropagation();Views.colaboradores.form(${U.jsArg(employee.id)})"><i data-lucide="pencil"></i></button>`:''}
-      </div>`).join('')||'<div class="empty card"><i data-lucide="contact"></i><br>Nenhum colaborador encontrado.</div>'}</div>`;
+      </div>`).join('')||`<div class="empty card"><i data-lucide="contact"></i><br>${this.showInactive&&!normalized?'Nenhum colaborador inativo.':'Nenhum colaborador encontrado.'}</div>`}</div>`;
+    document.querySelectorAll('[data-crew-scope]').forEach(button=>button.onclick=()=>{
+      const next=button.dataset.crewScope==='inativos';
+      if(next===this.showInactive) return;
+      this.showInactive=next; this.render();
+    });
     const search=document.getElementById('crew-search');
     if(search) search.oninput=U.debounce(()=>{
       this.query=search.value; this.render();

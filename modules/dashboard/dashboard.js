@@ -205,9 +205,16 @@ Views.dashboard = {
     // Distribuição por categoria: realizado + planejamento comprometido. Assim,
     // categorias que existem apenas no Planejamento também aparecem no gráfico.
     const catTop = cats.filter(c=>c.committed>0).slice(0,mobile?6:10);
+    // v4.5.24 - Mao de obra e Materiais de miscelanea trocam de cor entre si
+    // (pedido do usuario). As demais seguem a ordem normal da paleta.
+    const catColors = catTop.map((c,i)=>Dash.color(i));
+    const catKey = name => U.norm(String(name||'')).replace(/[^a-z0-9]+/g,' ').trim();
+    const iLabor = catTop.findIndex(c=>catKey(c.name)==='mao de obra');
+    const iMisc = catTop.findIndex(c=>/^materia(l|is) (de )?miscelanea$/.test(catKey(c.name)));
+    if(iLabor>=0 && iMisc>=0) [catColors[iLabor],catColors[iMisc]] = [catColors[iMisc],catColors[iLabor]];
     if(document.getElementById('ch-cat')) Dash.charts.cat = new Chart(document.getElementById('ch-cat'), {
       type:'doughnut',
-      data:{ labels:catTop.map(c=>c.name), datasets:[{data:catTop.map(c=>c.committed), backgroundColor:catTop.map((c,i)=>Dash.color(i)), borderWidth:0, spacing:2, hoverOffset:4}]},
+      data:{ labels:catTop.map(c=>c.name), datasets:[{data:catTop.map(c=>c.committed), backgroundColor:catColors, borderWidth:0, spacing:2, hoverOffset:4}]},
       options:{ responsive:true, maintainAspectRatio:false, cutout:'62%',
         plugins:{ legend:{position:mobile?'bottom':'right', labels:{boxWidth:12, font:{size:mobile?9:11},padding:mobile?8:10}},
           tooltip:{ callbacks:{ label: ctx => { const c=catTop[ctx.dataIndex]; return ` ${ctx.label}: ${U.money2(ctx.parsed)} (realizado ${U.money2(c.spent)} + projetado ${U.money2(c.projected)})`; } } } },

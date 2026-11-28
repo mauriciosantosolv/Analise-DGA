@@ -279,7 +279,6 @@ Views.configuracoes = {
         <div style="display:flex;gap:9px;flex-wrap:wrap">
           <button class="btn btn-ghost btn-sm" onclick="App.go('categorias')"><i data-lucide="tags"></i>Categorias</button>
           <button class="btn btn-ghost btn-sm" onclick="App.go('basecalculo')"><i data-lucide="percent"></i>Base de Cálculo</button>
-          <button class="btn btn-ghost btn-sm" onclick="App.go('backup')"><i data-lucide="database-backup"></i>Backup e Restauração</button>
         </div>
       </section>
       </div>`;
@@ -536,7 +535,7 @@ Views.configuracoes = {
       </div>`).join('')}</div>
       <div style="display:flex;gap:22px;margin-top:10px;color:var(--text2);font-size:.78rem"><span>1ª caixa: visualizar</span><span>2ª caixa: editar</span></div>
       <div class="permission-projects">
-        <div class="permission-projects-head"><span><b>Projetos disponíveis no RDO</b></span>
+        <div class="permission-projects-head"><span><b>Projetos disponíveis no RDO</b><small id="perm-projects-auto" hidden>Administrador e Leitor veem todos os projetos no RDO, inclusive os novos.</small></span>
           <div><button class="btn btn-ghost btn-sm" type="button" id="perm-projects-all">Todos</button><button class="btn btn-ghost btn-sm" type="button" id="perm-projects-none">Nenhum</button></div>
         </div>
         <div class="check-list permission-project-list" id="member-rdo-projects">
@@ -574,6 +573,15 @@ Views.configuracoes = {
       manage.disabled=full || rdoOnly || Cloud.role()!=='owner';
       const hint=document.getElementById('member-role-hint');
       if(hint) hint.hidden=!rdoOnly;
+      // v4.5.24 - Administrador e Leitor: todas as obras no RDO, automatico.
+      const allRdo=full||role.value==='viewer';
+      document.querySelectorAll('.perm-rdo-project').forEach(input=>{
+        if(allRdo) input.checked=true;
+        input.disabled=allRdo;
+      });
+      ['perm-projects-all','perm-projects-none'].forEach(id=>{ const b=document.getElementById(id); if(b) b.disabled=allRdo; });
+      const auto=document.getElementById('perm-projects-auto');
+      if(auto) auto.hidden=!allRdo;
     };
     role.onchange=()=>{
       if(role.value===this.RDO_ONLY_ROLE) this.applyRdoOnlyPreset();
@@ -703,7 +711,7 @@ Views.configuracoes = {
   }
 };
 
-/* ---------- BACKUP ---------- */
+/* ---------- REPARO: ABATIMENTO DE RDOs ---------- */
 Views.configuracoes.repairLaborPlanning = async function(){
   const cloudActive=typeof Cloud!=='undefined' && Cloud.active();
   if(cloudActive && !['owner','admin'].includes(Cloud.role()))
@@ -746,54 +754,7 @@ Views.configuracoes.repairLaborPlanning = async function(){
   }, false);
 };
 
-Views.backup = {
-  title:'Backup',
-  render(){
-    const counts = { Projetos:State.projects.length, Orçamentos:State.budgets.length, Lançamentos:State.purchases.length,
-      Medições:State.measurements.length, RDOs:State.rdos.length, Colaboradores:RDO.crewMembers().length,
-      Planejamento:State.planning.length, Clientes:State.clients.length, Categorias:State.categories.length };
-    $c().innerHTML = `
-      <div class="kpi-grid">${Object.entries(counts).map(([k,v])=>`<div class="kpi"><div class="k-label">${k}</div><div class="k-value">${v}</div></div>`).join('')}</div>
-      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">
-        <div class="card"><h3 style="margin-bottom:8px"><i data-lucide="download" style="width:16px;height:16px"></i> Backup em JSON</h3>
-          
-          <button class="btn btn-primary btn-sm" onclick="Backup.export()">Exportar Backup</button></div>
-        <div class="card"><h3 style="margin-bottom:8px"><i data-lucide="upload" style="width:16px;height:16px"></i> Restaurar Backup</h3>
-          
-          <button class="btn btn-ghost btn-sm" onclick="Backup.restore()">Restaurar</button></div>
-        <div class="card"><h3 style="margin-bottom:8px"><i data-lucide="file-spreadsheet" style="width:16px;height:16px"></i> Exportar Banco (Excel)</h3>
-          
-          <button class="btn btn-ghost btn-sm" onclick="Views.backup.fullExcel()">Exportar Excel</button></div>
-        <div class="card"><h3 style="margin-bottom:8px"><i data-lucide="history" style="width:16px;height:16px"></i> Snapshot Automático</h3>
-          <p style="font-size:.84rem;color:var(--text2);margin-bottom:12px">${(()=>{ try{ const t = +localStorage.getItem('ccf_snap_time'); return t ? 'Último: ' + U.date(t) : 'Ainda não criado.'; }catch(e){ return '—'; } })()}</p>
-          <button class="btn btn-ghost btn-sm" onclick="Views.backup.restoreSnapshot()">Restaurar Snapshot</button></div>
-      </div>`;
-    U.icons();
-  },
-  restoreSnapshot(){
-    let snap = null;
-    try{ snap = JSON.parse(localStorage.getItem('ccf_snap') || 'null'); }catch(e){}
-    if(!snap) return UI.toast('Nenhum snapshot disponível ainda.', 'warn');
-    let clean;
-    try{ clean=Backup.validate(snap); }
-    catch(err){ return UI.toast('Snapshot inválido: '+U.esc(err.message),'error',7000); }
-    UI.confirm(`Restaurar o snapshot de <b>${U.esc(snap.exportedAt ? U.date(snap.exportedAt) : '—')}</b>? Os dados serão mesclados ao banco atual (nada é apagado).`, async () => {
-      UI.loading(true, 'Restaurando snapshot…');
-      for(const st of DB.STORES)
-        if(clean[st].length) await DB.bulkPut(st, clean[st]);
-      await State.reload(); UI.loading(false); UI.toast('Snapshot restaurado', 'success'); App.render();
-    }, false);
-  },
-  fullExcel(){
-    const wb = XLSX.utils.book_new();
-    ['projects','budgets','purchases'].forEach(s => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(Exports.rows(s))), s));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(State.planning)), 'planning');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(State.measurements)), 'measurements');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(State.rdos)), 'rdos');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(RDO.crewMembers())), 'crew');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(RDO.crewRoles())), 'crew_roles');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Exports.spreadsheetRows(State.clients.map(({logo,...c})=>c))), 'clients');
-    XLSX.writeFile(wb, `banco-completo-${U.isoDate(new Date())}.xlsx`);
-    UI.toast('Banco exportado em Excel', 'success');
-  }
-};
+// v4.5.24 - a tela de Backup foi retirada do menu. A exportacao do banco em
+// Excel foi para Relatorios (Views.relatorios.fullExcel). O objeto Backup
+// (validacao) continua aqui porque o sistema ainda o usa internamente.
+

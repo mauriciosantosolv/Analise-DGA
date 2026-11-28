@@ -71,6 +71,8 @@
 .employee-avatar{display:block;width:42px;height:42px;flex:0 0 auto;border:1px solid var(--border);border-radius:var(--r);background:var(--surface2);object-fit:cover}.employee-avatar.large,.avatar-ph.large{width:72px;height:72px;border-radius:var(--r);font-size:1rem}
 .toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .crew-filter-panel,.rate-filter-panel{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:14px;padding:11px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
+.crew-filter-side{display:flex;align-items:center;gap:12px;flex:0 0 auto}.crew-filter-side>span{color:var(--text3);font-size:.76rem;white-space:nowrap}
+.crew-filter-side .rdo-filter-chips button svg{width:14px;height:14px}
 .crew-filter-panel>span,.rate-filter-panel>span{flex:0 0 auto;color:var(--text3);font-size:.76rem}.rate-filter-panel label{width:min(420px,100%);margin:0}.rate-filter-panel select{margin-top:5px}
 .employee-form-photo{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:13px;margin-bottom:16px;padding:12px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface2)}
 .employee-form-photo>div:nth-child(2){display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:5px}.employee-form-photo small{color:var(--text3);font-size:.72rem;line-height:1.4}.employee-form-photo>div:nth-child(2)>div{display:flex;gap:7px;flex-wrap:wrap;margin-top:3px}
@@ -244,7 +246,7 @@
   .rdo-team-template input[type="time"],.rdo-worker-fields input[type="time"]{font-variant-numeric:tabular-nums;text-align:left}
   .rdo-detail-head{grid-template-columns:1fr}
   .toolbar-actions{width:100%}.toolbar-actions .btn{flex:1;min-width:0}
-  .crew-filter-panel,.rate-filter-panel{align-items:stretch;flex-direction:column}.crew-filter-panel .rdo-search{min-width:0;width:100%}
+  .crew-filter-panel,.rate-filter-panel{align-items:stretch;flex-direction:column}.crew-filter-side{justify-content:space-between}.crew-filter-panel .rdo-search{min-width:0;width:100%}
   .crew-card{grid-template-columns:38px minmax(0,1fr) 34px;gap:9px;padding:11px}.crew-card>.tag{display:none}.crew-card .employee-avatar{width:38px;height:38px}
   .employee-form-photo{grid-template-columns:64px minmax(0,1fr);padding:10px}.employee-form-photo .employee-avatar.large,.employee-form-photo .avatar-ph.large{width:60px;height:60px}
   .crew-vacation-new label{flex:1 1 100%}

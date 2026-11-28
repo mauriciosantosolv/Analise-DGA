@@ -36,8 +36,7 @@ const App = {
     planejamentoequipe:['crew_allocations'],
     colaboradores:['crew'], valoreshh:['labor_rates','rdo_financial'], clientes:['clients'],
     categorias:['categories'], basecalculo:['settings'],
-    relatorios:['projects','budgets','purchases','planning','measurements','rdos','crew','workforce_status'],
-    backup:['projects','budgets','purchases','planning','planning_history','clients','categories','settings','measurements','rdos','crew','labor_rates','rdo_financial','workforce_status','crew_allocations']
+    relatorios:['projects','budgets','purchases','planning','measurements','rdos','crew','workforce_status']
   },
   primaryStore(view=State.view){
     return ({projetos:'projects',orcamentos:'budgets',financeiro:'purchases',
@@ -66,31 +65,39 @@ const App = {
       btn.hidden=!this.canOpenView(btn.dataset.view);
     });
   },
-  addReadOnlyBanner(){
-    if(typeof Cloud==='undefined' || !Cloud.active()) return;
+  // v4.5.24 - sem faixa "Acesso para consulta" no topo das telas. O usuario
+  // somente leitura continua bloqueado: ao tentar alterar algo (abrir
+  // cadastro, salvar, excluir, importar...) o clique e barrado e aparece um
+  // aviso. O banco (Cloud.assertCanEdit + RLS) segue recusando gravacoes.
+  READ_ONLY_MESSAGE:'Você tem acesso somente para consulta. Não é possível alterar informações.',
+  isReadOnlyHere(){
+    if(typeof Cloud==='undefined' || !Cloud.active()) return false;
     const store=this.primaryStore();
-    if(!store || Cloud.canEditStore(store)) return;
-    const content=document.getElementById('content');
-    if(!content || content.querySelector('.permission-banner')) return;
-    const banner=document.createElement('div');
-    banner.className='permission-banner';
-    banner.innerHTML='<i data-lucide="eye"></i><span><b>Acesso para consulta.</b> Você pode visualizar este módulo, mas as alterações estão bloqueadas pelas permissões da sua organização.</span>';
-    content.prepend(banner); U.icons();
+    if(store) return !Cloud.canEditStore(store);
+    // Leitor sem nenhuma permissao de edicao: vale para qualquer tela, menos
+    // Configuracoes (perfil proprio, tema e senha continuam liberados).
+    return State.view!=='configuracoes' && typeof Cloud.canEditAny==='function' && !Cloud.canEditAny();
+  },
+  notifyReadOnly(){
+    const now=Date.now();
+    if(this._readOnlyToastAt && now-this._readOnlyToastAt<1500) return;
+    this._readOnlyToastAt=now;
+    UI.toast(this.READ_ONLY_MESSAGE,'warn',5000);
   },
   guardReadOnlyAction(event){
-    if(typeof Cloud==='undefined' || !Cloud.active()) return;
-    const store=this.primaryStore();
-    if(!store || Cloud.canEditStore(store)) return;
-    const target=event.target.closest('[onclick],button');
+    if(!this.isReadOnlyHere()) return;
+    const target=event.target.closest('[onclick],button,[data-crew-open],[role="button"]');
     if(!target) return;
     const code=target.getAttribute('onclick')||'';
     const mutating=target.classList.contains('btn-danger') ||
-      /(?:\.form\(|purchaseForm\(|Importer\.pick\(|\.remove|\.restore|\.save)/.test(code) ||
+      target.hasAttribute('data-crew-open') ||
+      /(?:\.form\(|purchaseForm\(|Importer\.pick\(|\.remove|\.restore|\.save|\.(?:edit|delete|del|archive|approve|reject|duplicate|import|upload|returnToDraft|reopen)(?:[A-Z][A-Za-z]*)?\()/.test(code) ||
       /(?:^|-)save$/.test(target.id||'');
     if(!mutating) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    UI.toast('Seu acesso a este módulo é somente para consulta.','warn',5500);
+    this.notifyReadOnly();
   },
+
   goFiltered(view, projectId='', options={}){
     State.filters.project = projectId || '';
     State.filters.projects = [];
@@ -270,7 +277,6 @@ const App = {
     if(panelButton) panelButton.hidden=State.view!=='dashboard' || (typeof DashboardPanel!=='undefined'&&DashboardPanel.active);
     Dash.destroyCharts();
     v.render();
-    this.addReadOnlyBanner();
     this.renderTicker();
     this.renderRightbar();
     if(content) content.scrollTop = options.resetScroll ? 0 : previousScroll;
@@ -496,8 +502,8 @@ const App = {
     if(typeof Cloud!=='undefined' && Cloud.active()){
       const pending=Cloud.pendingCount();
       const org=Cloud.organization();
-      el.textContent=`v4.5.23 · ${org?org.name:'nuvem conectada'}${pending?` · ${pending} pendente(s)`:''}`;
-    }else el.textContent='v4.5.23 · dados locais';
+      el.textContent=`v4.5.24 · ${org?org.name:'nuvem conectada'}${pending?` · ${pending} pendente(s)`:''}`;
+    }else el.textContent='v4.5.24 · dados locais';
   },
   showCloudLogin(){
     this.bootShield('auth-gate');
@@ -872,7 +878,8 @@ const App = {
       }
       if(e.key==='Escape') this.closeMobileMenu();
     });
-    document.getElementById('content').addEventListener('click',e=>this.guardReadOnlyAction(e),true);
+    // v4.5.24 - o bloqueio vale tambem para janelas (modais) e barra lateral.
+    document.addEventListener('click',e=>this.guardReadOnlyAction(e),true);
     this.initSearch();
     this.applyTheme(State.settings.theme || 'light');
     this.applyBranding();

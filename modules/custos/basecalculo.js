@@ -21,8 +21,11 @@ Views.basecalculo = {
     const target = State.settings.marginTarget ?? 10;
     const currentMonth=U.isoDate(new Date()).slice(0,7);
     const history=Biz.baseHistory().slice().reverse();
+    // v4.5.24 - formulario e historico lado a lado (antes empilhados, com
+    // espaco sobrando a direita). Em telas estreitas volta a empilhar.
     $c().innerHTML = `
-      <div class="card" style="max-width:560px">
+      <div class="bc-layout"><div class="bc-side">
+      <div class="card">
         <h2 style="margin-bottom:6px">Percentuais por competência</h2>
         
         <div class="form-grid">
@@ -36,11 +39,12 @@ Views.basecalculo = {
         <div style="margin-top:16px;display:flex;justify-content:flex-end">
           <button class="btn btn-primary" id="bc-save"><i data-lucide="check"></i>Salvar competência</button></div>
       </div>
-      <div class="card" style="max-width:560px;margin-top:14px">
+      <div class="card">
         <h3>Total de encargos: <b id="bc-total" style="color:var(--blue)"></b></h3>
         <b id="bc-example" hidden></b>
       </div>
-      <div class="card" style="max-width:760px;margin-top:14px">
+      </div>
+      <div class="card bc-history">
         <h3 style="margin-bottom:8px">Histórico mensal</h3>
         
         <div class="table-wrap"><div class="table-scroll"><table>
@@ -50,7 +54,7 @@ Views.basecalculo = {
             <td class="num">${U.pct(item.rates.tax,2)}</td><td class="num">${U.pct(item.rates.admin,2)}</td><td class="num">${U.pct(item.rates.fees,2)}</td><td class="num">${U.pct(item.rates.other,2)}</td><td class="num"><b>${U.pct(item.rates.total,2)}</b></td>
           </tr>`).join('')||'<tr><td colspan="6"><div class="empty">Nenhuma competência salva.</div></td></tr>'}</tbody>
         </table></div></div>
-      </div>`;
+      </div></div>`;
     const update = () => {
       const t = ['tax','admin','fees','other'].reduce((s,k)=>s+U.num(document.getElementById('bc-'+k).value),0);
       document.getElementById('bc-total').textContent = U.pct(t,2);

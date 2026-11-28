@@ -43,13 +43,13 @@ const ProjectArchive = {
     const counts=archive.counts||{};
     const file=archive.file||{};
     const pending=archive.status==='photos_pending' && Number(counts.photosRemaining)>0;
+    // v4.5.24 - so quem arquivou, os contadores e o codigo de conferencia
+    // (texto explicativo retirado a pedido do usuario).
     return `<div class="card archive-card" style="margin-bottom:14px">
       <div class="archive-card-head">
         <i data-lucide="archive"></i>
         <div><b>Obra arquivada</b><small>Em ${U.esc(archive.archivedAt?new Date(archive.archivedAt).toLocaleString('pt-BR'):'—')}${archive.archivedByName?` por ${U.esc(archive.archivedByName)}`:''}</small></div>
       </div>
-      <p>Os detalhes saíram do banco e estão no arquivo <b>${U.esc(file.name||'—')}</b>${file.bytes?` (${U.esc(Pdf.formatSize(file.bytes))})`:''}.
-        Ficaram aqui: orçamento, planejamento, medições e os lançamentos resumidos por categoria e mês. Os totais não mudaram.</p>
       <div class="archive-counts">
         <span><b>${Number(counts.purchases)||0}</b> lançamentos → ${Number(counts.purchaseSummaries)||0} linhas de resumo</span>
         <span><b>${Number(counts.rdos)||0}</b> RDOs</span>
