@@ -1418,8 +1418,38 @@ const Cloud = (() => {
     organization().name=clean;
   }
 
+  // v4.6.0 - Avaliacao de desempenho. Duas portas estreitas e novas: chamada
+  // das funcoes clique_obras_review_* e leitura das tabelas review_* (a RLS
+  // decide o que cada usuario ve). Nada aqui toca app_records nem a fila
+  // offline: o modulo so funciona com a nuvem conectada.
+  async function reviewRpc(name,args={}){
+    if(!/^clique_obras_review_[a-z_]+$/.test(String(name||''))) throw new Error('Função de avaliação inválida.');
+    await ensureFresh();
+    if(!organization()) throw new Error('Nenhuma organização ativa.');
+    return request(`/rest/v1/rpc/${name}`,{
+      method:'POST',headers:authHeaders(true),
+      body:JSON.stringify({target_organization_id:organization().id,...args})
+    });
+  }
+  async function reviewSelect(table,query=''){
+    if(!/^review_[a-z_]+$/.test(String(table||''))) throw new Error('Tabela de avaliação inválida.');
+    await ensureFresh();
+    if(!organization()) throw new Error('Nenhuma organização ativa.');
+    const rows=[];
+    const page=1000;
+    for(let offset=0;offset<50000;offset+=page){
+      const sep=query?'&':'';
+      const chunk=await request(`/rest/v1/${table}?organization_id=eq.${encodeURIComponent(organization().id)}${sep}${query}&limit=${page}&offset=${offset}`,{headers:authHeaders(false)});
+      const list=Array.isArray(chunk)?chunk:[];
+      rows.push(...list);
+      if(list.length<page) break;
+    }
+    return rows;
+  }
+
   loadSession();
   return {
+    reviewRpc, reviewSelect,
     configured, requested:()=>cfg.enabled===true, active, ensureSession, signIn, signUp,
     signOut, resetPassword, updatePassword, updateDisplayName, consumeAuthCallback, refresh, user,
     accessDeniedMessage:()=>accessDeniedMessage,

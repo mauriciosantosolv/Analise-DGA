@@ -47,6 +47,10 @@ const App = {
   },
   canOpenView(view){
     if(view==='configuracoes') return true;
+    // v4.6.0 - Avaliacao de desempenho: so com a nuvem, com o SQL aplicado e
+    // para administrador ou avaliador habilitado (decidido no banco). Vale
+    // inclusive para o Apontador de RDO, sem mudar o perfil dele.
+    if(view==='avaliacoes') return typeof Reviews!=='undefined' && Reviews.canOpen();
     if(typeof Cloud==='undefined' || !Cloud.active()) return true;
     // v4.2.4 — o Apontador de RDO enxerga apenas o menu Diários de Obra. Ele
     // precisa de leitura em 'crew' para montar a equipe do diário, mas isso
@@ -57,7 +61,7 @@ const App = {
     return !stores.length || stores.some(store=>Cloud.canViewStore(store));
   },
   firstAllowedView(){
-    return ['dashboard','projetos','rdos','medicoes','colaboradores','orcamentos','financeiro','planejamento','planejamentoequipe','clientes','categorias','basecalculo','relatorios','configuracoes']
+    return ['dashboard','projetos','rdos','medicoes','colaboradores','orcamentos','financeiro','planejamento','planejamentoequipe','clientes','categorias','basecalculo','relatorios','avaliacoes','configuracoes']
       .find(view=>this.canOpenView(view)) || 'configuracoes';
   },
   applyNavigationPermissions(){
@@ -72,6 +76,8 @@ const App = {
   READ_ONLY_MESSAGE:'Você tem acesso somente para consulta. Não é possível alterar informações.',
   isReadOnlyHere(){
     if(typeof Cloud==='undefined' || !Cloud.active()) return false;
+    // v4.6.0 - a Avaliacao de desempenho tem permissao propria, conferida no banco
+    if(State.view==='avaliacoes') return false;
     const store=this.primaryStore();
     if(store) return !Cloud.canEditStore(store);
     // Leitor sem nenhuma permissao de edicao: vale para qualquer tela, menos
@@ -502,8 +508,8 @@ const App = {
     if(typeof Cloud!=='undefined' && Cloud.active()){
       const pending=Cloud.pendingCount();
       const org=Cloud.organization();
-      el.textContent=`v4.5.24 · ${org?org.name:'nuvem conectada'}${pending?` · ${pending} pendente(s)`:''}`;
-    }else el.textContent='v4.5.24 · dados locais';
+      el.textContent=`v4.6.0 · ${org?org.name:'nuvem conectada'}${pending?` · ${pending} pendente(s)`:''}`;
+    }else el.textContent='v4.6.0 · dados locais';
   },
   showCloudLogin(){
     this.bootShield('auth-gate');
@@ -636,6 +642,9 @@ const App = {
         return false;
       }
       this.applyBranding();
+      // v4.6.0 - liberacao/retirada do avaliador sem precisar recarregar
+      if(typeof Reviews!=='undefined')
+        Reviews.maybeRefreshContext().then(()=>this.applyNavigationPermissions()).catch(()=>{});
       return true;
     }catch(err){
       if(err && err.code==='NO_ORGANIZATION_ACCESS'){
@@ -836,6 +845,12 @@ const App = {
     UI.loading(false);
     if(repairedRdoCosts>0) setTimeout(()=>UI.toast(`${repairedRdoCosts} custo(s) de RDO aprovado foram restaurados no realizado.`, 'success', 8500),350);
     if(missing.length) setTimeout(() => UI.toast('Bibliotecas não carregadas: ' + missing.join(', ') + '. Verifique sua conexão com a internet e recarregue a página.', 'warn', 10000), 600);
+    // v4.6.0 - contexto da Avaliacao de desempenho (menu e acesso do avaliador).
+    // Nunca trava a abertura: falhou ou demorou, o menu so nao aparece.
+    try{
+      if(typeof Reviews!=='undefined')
+        await Promise.race([Reviews.loadContext(), new Promise(resolve=>setTimeout(resolve,6000))]);
+    }catch(error){}
     this.applyNavigationPermissions();
     document.querySelectorAll('.nav-item[data-view]').forEach(b => b.onclick = () => this.go(b.dataset.view));
     const logout=document.getElementById('nav-logout');

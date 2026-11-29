@@ -1,0 +1,6 @@
+# CliqueObras — https://cliqueobras.com/
+User-agent: *
+Allow: /
+Disallow: /autoavaliacao.html
+
+Sitemap: https://cliqueobras.com/sitemap.xml
