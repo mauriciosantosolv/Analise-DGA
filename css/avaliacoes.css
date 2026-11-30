@@ -8,7 +8,11 @@
 .rv-title h2{margin:0}
 .rv-title small,.rv-muted{color:var(--text3);font-size:.78rem}
 .rv-cycle{display:flex;flex-direction:column;gap:3px;font-size:.72rem;color:var(--text3);margin:0}
-.rv-cycle select{min-width:180px}
+.rv-cycle select{min-width:180px;height:40px}
+/* v4.6.1 - botoes alinhados pela base com o seletor de ciclo (que tem rotulo em cima) */
+.rv-toolbar{align-items:flex-end}
+.rv-toolbar>.rv-title{align-self:center}
+.rv-toolbar>.btn{height:40px}
 .rv-tabs .tab{display:inline-flex;align-items:center;gap:6px}
 .rv-tabs .tab svg{width:15px;height:15px}
 .rv-body{display:flex;flex-direction:column;gap:14px}

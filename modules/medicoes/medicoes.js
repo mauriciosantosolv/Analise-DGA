@@ -368,8 +368,18 @@ Views.medicoes = {
   // ---------------------------------------------------------------------------
   adjustmentList(measurement){
     const list=Array.isArray(measurement&&measurement.adjustments)?measurement.adjustments:[];
+    // v4.6.1 - unidade, quantidade e custo unitario voltam (campos unit,
+    // quantity e unitPrice, ja gravados nas medicoes). value continua sendo o
+    // total da linha (quantidade x custo unitario), o unico que o banco confere.
+    // Linha antiga so com valor aparece como 1 x valor.
     return list.filter(item=>item&&(item.type==='add'||item.type==='discount')&&Number(item.value)>0)
-      .map(item=>({id:String(item.id||''),type:item.type,description:String(item.description||''),value:Math.round(Number(item.value)*100)/100}));
+      .map(item=>{
+        const value=Math.round(Number(item.value)*100)/100;
+        const quantity=Number(item.quantity)>0?Math.round(Number(item.quantity)*1000)/1000:1;
+        const unitPrice=Number(item.unitPrice)>0?Math.round(Number(item.unitPrice)*100)/100:value;
+        return {id:String(item.id||''),type:item.type,description:String(item.description||''),
+          unit:String(item.unit||'').trim().slice(0,12),quantity,unitPrice,value};
+      });
   },
   adjustmentTotals(items,labor){
     const round=value=>Math.round((Number(value)||0)*100)/100;
@@ -387,13 +397,23 @@ Views.medicoes = {
   measurementAdjustments(measurement){
     return this.adjustmentTotals(this.adjustmentList(measurement),this.measurementLabor(measurement));
   },
+  adjustmentQty(value){
+    const n=Number(value)||0;
+    return n.toLocaleString('pt-BR',{maximumFractionDigits:3});
+  },
   adjustmentRowMarkup(item={},locked=false){
     const type=item.type==='discount'?'discount':'add';
     const off=locked?'disabled':'';
+    const quantity=Number(item.quantity)>0?item.quantity:'';
+    const unitPrice=Number(item.unitPrice)>0?item.unitPrice:'';
+    const total=Number(quantity)>0&&Number(unitPrice)>0?Math.round(Number(quantity)*Number(unitPrice)*100)/100:0;
     return `<div class="md-adjust-row" data-id="${U.esc(item.id||U.id())}">
       <select class="md-adjust-type" aria-label="Tipo do ajuste" ${off}><option value="add" ${type==='add'?'selected':''}>+ Adicional</option><option value="discount" ${type==='discount'?'selected':''}>− Desconto</option></select>
       <input class="md-adjust-desc" maxlength="200" placeholder="Descrição (ex.: materiais elétricos)" aria-label="Descrição do ajuste" value="${U.esc(item.description||'')}" ${off}>
-      <input class="md-adjust-value" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" aria-label="Valor do ajuste" value="${item.value?U.esc(item.value):''}" ${off}>
+      <input class="md-adjust-unit" maxlength="12" list="md-adjust-units" placeholder="Unid." aria-label="Unidade" value="${U.esc(item.unit||'')}" ${off}>
+      <input class="md-adjust-qty" type="number" min="0" step="0.001" inputmode="decimal" placeholder="Qtd." aria-label="Quantidade" value="${quantity!==''?U.esc(quantity):''}" ${off}>
+      <input class="md-adjust-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Custo unit." aria-label="Custo unitário" value="${unitPrice!==''?U.esc(unitPrice):''}" ${off}>
+      <output class="md-adjust-line-total" aria-label="Total da linha">${total?U.money2(total):'R$ 0,00'}</output>
       ${locked?'':'<button type="button" class="btn btn-ghost btn-sm md-adjust-remove" title="Remover ajuste" aria-label="Remover ajuste"><i data-lucide="trash-2"></i></button>'}
     </div>`;
   },
@@ -401,6 +421,8 @@ Views.medicoes = {
     const list=Array.isArray(items)?items:[];
     return `<section class="md-adjust" id="md-adjust">
       <div class="md-adjust-head"><b>Descontos e valores adicionais</b>${locked?'<small>Medição faturada.</small>':''}</div>
+      <div class="md-adjust-labels" aria-hidden="true"><span>Tipo</span><span>Descrição</span><span>Unid.</span><span>Qtd.</span><span>Custo unit.</span><span>Total</span><span></span></div>
+      <datalist id="md-adjust-units"><option value="UN"><option value="M"><option value="M²"><option value="M³"><option value="KG"><option value="L"><option value="CX"><option value="PC"><option value="BR"><option value="RL"><option value="VB"><option value="H"><option value="DIA"></datalist>
       <div class="md-adjust-rows" id="md-adjust-rows">${list.map(item=>this.adjustmentRowMarkup(item,locked)).join('')}</div>
       ${locked?'':'<button type="button" class="btn btn-ghost btn-sm" id="md-adjust-add"><i data-lucide="plus"></i>Adicionar ajuste</button>'}
       <div class="md-adjust-summary" id="md-adjust-summary"></div>
@@ -414,12 +436,18 @@ Views.medicoes = {
     for(const row of rows){
       const type=row.querySelector('.md-adjust-type')?.value==='discount'?'discount':'add';
       const description=String(row.querySelector('.md-adjust-desc')?.value||'').trim().slice(0,200);
-      const raw=String(row.querySelector('.md-adjust-value')?.value||'').trim();
-      const value=Math.round(U.num(raw)*100)/100;
-      if(!description&&!raw) continue;
+      const unit=String(row.querySelector('.md-adjust-unit')?.value||'').trim().slice(0,12);
+      const rawQty=String(row.querySelector('.md-adjust-qty')?.value||'').trim();
+      const rawPrice=String(row.querySelector('.md-adjust-price')?.value||'').trim();
+      const quantity=Math.round(U.num(rawQty)*1000)/1000;
+      const unitPrice=Math.round(U.num(rawPrice)*100)/100;
+      if(!description&&!unit&&!rawQty&&!rawPrice) continue;
       if(!description) return {list:[],error:'Informe a descrição de cada desconto ou valor adicional.'};
-      if(!(value>0)) return {list:[],error:`Informe um valor maior que zero em “${description}”.`};
-      list.push({id:String(row.dataset.id||U.id()),type,description,value});
+      if(!(quantity>0)) return {list:[],error:`Informe a quantidade em “${description}”.`};
+      if(!(unitPrice>0)) return {list:[],error:`Informe o custo unitário em “${description}”.`};
+      const value=Math.round(quantity*unitPrice*100)/100;
+      if(!(value>0)) return {list:[],error:`O total de “${description}” precisa ser maior que zero.`};
+      list.push({id:String(row.dataset.id||U.id()),type,description,unit,quantity,unitPrice,value});
     }
     return {list,error:''};
   },
@@ -440,8 +468,16 @@ Views.medicoes = {
       if(last) last.focus();
       notify();
     };
-    box.addEventListener('input',notify);
-    box.addEventListener('change',notify);
+    // v4.6.1 - total da linha (quantidade x custo unitario) atualiza ao digitar
+    const lineTotal=event=>{
+      const row=event&&event.target&&event.target.closest&&event.target.closest('.md-adjust-row');
+      if(!row) return;
+      const q=U.num(row.querySelector('.md-adjust-qty')?.value||0), p=U.num(row.querySelector('.md-adjust-price')?.value||0);
+      const out=row.querySelector('.md-adjust-line-total');
+      if(out) out.textContent=U.money2(q>0&&p>0?Math.round(q*p*100)/100:0);
+    };
+    box.addEventListener('input',event=>{ lineTotal(event); notify(); });
+    box.addEventListener('change',event=>{ lineTotal(event); notify(); });
     box.addEventListener('click',event=>{
       const remove=event.target.closest&&event.target.closest('.md-adjust-remove');
       if(!remove) return;
@@ -453,13 +489,13 @@ Views.medicoes = {
   adjustmentPrintMarkup(measurement){
     const totals=this.measurementAdjustments(measurement);
     if(!totals.items.length) return '';
-    return `<section class="measurement-print-adjustments"><table><thead><tr><th>Descontos e valores adicionais</th><th>Tipo</th><th>Valor</th></tr></thead><tbody>
-      ${totals.items.map(item=>`<tr><td>${U.esc(item.description)}</td><td>${item.type==='discount'?'Desconto':'Adicional'}</td><td>${item.type==='discount'?'− ':'+ '}${U.money(item.value)}</td></tr>`).join('')}
+    return `<section class="measurement-print-adjustments"><table><thead><tr><th>Descontos e valores adicionais</th><th>Tipo</th><th>Unid.</th><th>Qtd.</th><th>Custo unit.</th><th>Valor</th></tr></thead><tbody>
+      ${totals.items.map(item=>`<tr><td>${U.esc(item.description)}</td><td>${item.type==='discount'?'Desconto':'Adicional'}</td><td>${U.esc(item.unit||'—')}</td><td>${this.adjustmentQty(item.quantity)}</td><td>${U.money2(item.unitPrice)}</td><td>${item.type==='discount'?'− ':'+ '}${U.money2(item.value)}</td></tr>`).join('')}
     </tbody><tfoot>
-      <tr><td colspan="2">Subtotal mão de obra (HH)</td><td>${U.money(totals.labor)}</td></tr>
-      ${totals.additions?`<tr><td colspan="2">Adicionais</td><td>+ ${U.money(totals.additions)}</td></tr>`:''}
-      ${totals.discounts?`<tr><td colspan="2">Descontos</td><td>− ${U.money(totals.discounts)}</td></tr>`:''}
-      <tr class="measurement-print-adjustments-total"><td colspan="2">TOTAL DA MEDIÇÃO</td><td>${U.money(totals.total)}</td></tr>
+      <tr><td colspan="5">Subtotal mão de obra (HH)</td><td>${U.money2(totals.labor)}</td></tr>
+      ${totals.additions?`<tr><td colspan="5">Adicionais</td><td>+ ${U.money2(totals.additions)}</td></tr>`:''}
+      ${totals.discounts?`<tr><td colspan="5">Descontos</td><td>− ${U.money2(totals.discounts)}</td></tr>`:''}
+      <tr class="measurement-print-adjustments-total"><td colspan="5">TOTAL DA MEDIÇÃO</td><td>${U.money2(totals.total)}</td></tr>
     </tfoot></table></section>`;
   },
   // Aba "Resumo" do XLSX — só existe quando a medição tem ajustes; a aba
@@ -468,9 +504,9 @@ Views.medicoes = {
     const totals=this.measurementAdjustments(measurement);
     if(!totals.items.length) return [];
     return [
-      {'Item':'Mão de obra (HH)','Tipo':'Mão de obra','Valor':totals.labor},
-      ...totals.items.map(item=>({'Item':item.description,'Tipo':item.type==='discount'?'Desconto':'Adicional','Valor':item.type==='discount'?-item.value:item.value})),
-      {'Item':'Total da medição','Tipo':'Total','Valor':totals.total}
+      {'Item':'Mão de obra (HH)','Tipo':'Mão de obra','Unidade':'','Quantidade':'','Custo unitário':'','Valor':totals.labor},
+      ...totals.items.map(item=>({'Item':item.description,'Tipo':item.type==='discount'?'Desconto':'Adicional','Unidade':item.unit||'','Quantidade':item.quantity,'Custo unitário':item.unitPrice,'Valor':item.type==='discount'?-item.value:item.value})),
+      {'Item':'Total da medição','Tipo':'Total','Unidade':'','Quantidade':'','Custo unitário':'','Valor':totals.total}
     ];
   },
 

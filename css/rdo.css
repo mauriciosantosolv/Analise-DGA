@@ -389,7 +389,11 @@
 .md-adjust-head small{color:var(--text3);font-size:.74rem}
 .md-adjust-rows{display:flex;flex-direction:column;gap:7px}
 .md-adjust-rows:not(:empty){margin-bottom:9px}
-.md-adjust-row{display:grid;grid-template-columns:150px minmax(0,1fr) 130px auto;gap:7px;align-items:center}
+.md-adjust-row,.md-adjust-labels{display:grid;grid-template-columns:140px minmax(0,1fr) 78px 86px 112px 116px 40px;grid-template-areas:"type desc unit qty price total del";gap:7px;align-items:center}
+.md-adjust-labels{margin-bottom:4px;font-size:.7rem;font-weight:600;color:var(--text3)}
+.md-adjust-labels:has(+datalist+.md-adjust-rows:empty){display:none}
+.md-adjust-type{grid-area:type}.md-adjust-desc{grid-area:desc}.md-adjust-unit{grid-area:unit}.md-adjust-qty{grid-area:qty}.md-adjust-price{grid-area:price}.md-adjust-line-total{grid-area:total}.md-adjust-remove{grid-area:del}
+.md-adjust-line-total{display:flex;align-items:center;justify-content:flex-end;min-height:38px;padding:0 10px;border-radius:var(--r);background:var(--surface2);font-size:.84rem;font-weight:700;white-space:nowrap}
 .md-adjust-row>*{min-width:0}
 .md-adjust-row input,.md-adjust-row select{width:100%}
 .md-adjust-summary{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;color:var(--text2);font-size:.78rem}
@@ -397,8 +401,8 @@
 .md-adjust-summary b{color:var(--text)}
 .md-adjust-total{margin-left:auto}
 @media(max-width:560px){
-  .md-adjust-row{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;padding-bottom:7px;border-bottom:1px dashed var(--border)}
-  .md-adjust-row .md-adjust-desc{grid-column:1/-1;grid-row:1}
+  .md-adjust-labels{display:none}
+  .md-adjust-row{grid-template-columns:repeat(3,minmax(0,1fr)) auto;grid-template-areas:"desc desc desc desc" "type type unit del" "qty price total total";padding-bottom:7px;border-bottom:1px dashed var(--border)}
   .md-adjust-total{margin-left:0}
 }
 /* v4.5.16 - colaborador ja alocado em outro RDO do dia, em outro horario */
